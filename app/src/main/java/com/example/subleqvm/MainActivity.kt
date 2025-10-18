@@ -102,11 +102,14 @@ enum class AppDestinations(
 
 @Composable
 fun VMScreen(modifier: Modifier = Modifier) {
-    val state = remember { Subleq() }
-
     // State for the terminal output lines
     var outputLines by remember { mutableStateOf(listOf("Terminal ready.")) }
     val listState = rememberLazyListState()
+
+    val state = remember { Subleq(onOutput = { char ->
+        outputLines = outputLines + char.toChar().toString()
+        0
+    }) }
 
     // Coroutine to scroll to the bottom when a new line is added
     LaunchedEffect(outputLines.size) {
@@ -164,10 +167,13 @@ fun VMScreen(modifier: Modifier = Modifier) {
                 Button(onClick = { outputLines = outputLines + "Running program..." }) {
                     Text(stringResource(R.string.run))
                 }
-                Button(onClick = { outputLines = outputLines + "Stepping through..." }) {
+                Button(onClick = { state.step() /*outputLines = outputLines + "Stepping through..."*/ }) {
                     Text(stringResource(R.string.step))
                 }
-                Button(onClick = { outputLines = listOf("Terminal ready.") }) {
+                Button(onClick = {
+                    state.reset() /*outputLines = listOf("Terminal ready.")*/
+                    outputLines = listOf("")
+                }) {
                     Text(stringResource(R.string.reset))
                 }
             }

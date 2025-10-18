@@ -48,6 +48,13 @@ class Subleq {
         }
     }
 
+    fun reset() {
+        pc = 0
+        //for (i in 0 until m.size) {
+        //    m[i] = 0
+        // TODO: Reload saved program
+    }
+
     fun get(): Int {
         if (_onInput == null) {
             return -1
