@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Info
@@ -27,6 +31,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,7 +40,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
@@ -94,6 +102,19 @@ enum class AppDestinations(
 
 @Composable
 fun VMScreen(modifier: Modifier = Modifier) {
+    val state = remember { Subleq() }
+
+    // State for the terminal output lines
+    var outputLines by remember { mutableStateOf(listOf("Terminal ready.")) }
+    val listState = rememberLazyListState()
+
+    // Coroutine to scroll to the bottom when a new line is added
+    LaunchedEffect(outputLines.size) {
+        if (outputLines.isNotEmpty()) {
+            listState.animateScrollToItem(outputLines.size - 1)
+        }
+    }
+
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -104,27 +125,50 @@ fun VMScreen(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(bottom = 16.dp)
             )
+            // Code input field
             OutlinedTextField(
                 value = "",
                 onValueChange = {},
-                label = { Text("Enter Subleq Code") },
+                label = { Text(stringResource(R.string.enter_input_to_subleq_vm)) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
+                    .weight(0.5f) // Takes up 50% of the vertical space
             )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Terminal Output Box
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.5f) // Takes up the other 50%
+                    .background(Color.Black)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                LazyColumn(state = listState) {
+                    items(outputLines) { line ->
+                        Text(
+                            text = line,
+                            color = Color.Green,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Control buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                Button(onClick = { /* TODO: Implement Run logic */ }) {
-                    Text("Run")
+                Button(onClick = { outputLines = outputLines + "Running program..." }) {
+                    Text(stringResource(R.string.run))
                 }
-                Button(onClick = { /* TODO: Implement Step logic */ }) {
-                    Text("Step")
+                Button(onClick = { outputLines = outputLines + "Stepping through..." }) {
+                    Text(stringResource(R.string.step))
                 }
-                Button(onClick = { /* TODO: Implement Reset logic */ }) {
-                    Text("Reset")
+                Button(onClick = { outputLines = listOf("Terminal ready.") }) {
+                    Text(stringResource(R.string.reset))
                 }
             }
         }
@@ -192,7 +236,7 @@ fun AboutScreen(modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
                 )
                 Text(
-                    text = "A simple virtual machine implementation based on the Subleq one-instruction set computer.",
+                    text = stringResource(R.string.about),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center
                 )

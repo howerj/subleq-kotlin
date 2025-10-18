@@ -12,23 +12,59 @@ class Subleq {
     private var pc = 0
     private var m = Array<Int>(65536) { 0 }
     private var _cycles = 1024
+    private var _onOutput: ((Int) -> Int)? = null
+    private var _onInput: (() -> Int)? = null
 
-    constructor(size: Int = 65536, cycles: Int = 1024) {
+    enum class Error {
+        Ok,
+        IO,
+        Halt,
+    }
+
+    constructor(
+        size: Int = 65536,
+        cycles: Int = 1024,
+        onOutput: ((Int) -> Int)? = null,
+        onInput: (() -> Int)? = null,
+        program: IntArray? = null
+    )
+    {
         m = Array<Int>(size) { 0 }
         _cycles = cycles
+        _onInput = onInput
+        _onOutput = onOutput
+        if (program != null) {
+            load(program)
+        } else {
+            load(image_hi)
+            // load(image_self)
+            // load(image_eForth)
+        }
+    }
+
+    fun load(program: IntArray) {
+        for (i in 0 until program.size) {
+            m[i] = program[i]
+        }
     }
 
     fun get(): Int {
-        return 0
+        if (_onInput == null) {
+            return -1
+        }
+        return _onInput!!()
     }
 
     fun put(v: Int): Int {
-        return 0
+        if (_onOutput == null) {
+            return 0
+        }
+        return _onOutput!!(v)
     }
 
-    fun step() : Int {
+    fun step() : Error {
         if (pc < 0) {
-            return -1
+            return Error.Halt
         }
 
         val a = m[pc++]
@@ -39,7 +75,7 @@ class Subleq {
             m[b] = get()
         } else if (b == -1) {
             if (put(m[a]) < 0) {
-                return -2
+                return Error.IO
             }
         } else {
             val r = m[b] - m[a]
@@ -48,12 +84,26 @@ class Subleq {
             }
             m[b] = r
         }
-        return 0
+        return Error.Ok
     }
 
-    fun steps() {
+    // TODO: Add way to yield?
+    fun run() : Error {
+        if (_cycles == 0) {
+            var error = Error.Ok
+            while (error == Error.Ok) {
+                error = step()
+            }
+            return error
+        }
 
-
+        for (i in 0 until _cycles) {
+            val error = step()
+            if (error != Error.Ok) {
+                return error
+            }
+        }
+        return Error.Ok
     }
 
     val image_hi = intArrayOf(
