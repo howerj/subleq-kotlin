@@ -1,4 +1,4 @@
-package com.example.subleqvm
+package com.subleq.vm
 
 import androidx.room.*
 import java.io.Serializable

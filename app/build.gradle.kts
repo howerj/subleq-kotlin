@@ -7,7 +7,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.subleqvm"
+    namespace = "com.subleq.vm"
     compileSdk {
         version = release(36)
     }

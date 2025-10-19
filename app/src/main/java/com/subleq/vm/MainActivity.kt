@@ -1,4 +1,4 @@
-package com.example.subleqvm
+package com.subleq.vm
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -20,7 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
-import com.example.subleqvm.ui.theme.SubleqVMTheme
+import com.subleq.vm.ui.theme.SubleqVMTheme
 
 
 class MainActivity : ComponentActivity() {

@@ -1,4 +1,4 @@
-package com.example.subleqvm.ui.theme
+package com.subleq.vm.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

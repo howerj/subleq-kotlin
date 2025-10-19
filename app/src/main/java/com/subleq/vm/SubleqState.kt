@@ -1,4 +1,4 @@
-package com.example.subleqvm
+package com.subleq.vm
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf

@@ -1,4 +1,4 @@
-package com.example.subleqvm
+package com.subleq.vm
 
 import android.content.Context
 import androidx.room.Database

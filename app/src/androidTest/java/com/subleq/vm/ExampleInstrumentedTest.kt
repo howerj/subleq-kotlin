@@ -1,4 +1,4 @@
-package com.example.subleqvm
+package com.subleq.vm
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
