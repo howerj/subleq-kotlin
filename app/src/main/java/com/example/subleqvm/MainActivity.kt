@@ -4,14 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,15 +54,11 @@ import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.*
 import kotlin.coroutines.resume
 
 class SubleqState(private val scope: CoroutineScope) {
@@ -77,7 +72,8 @@ class SubleqState(private val scope: CoroutineScope) {
     private var inputBuffer by mutableStateOf("")
     private var inputCursor = 0
     private var vmJob: Job? = null
-    private var inputContinuation: CancellableContinuation<Int>? = null
+    // This continuation is no longer needed for the onInput lambda
+    // private var inputContinuation: CancellableContinuation<Int>? = null
 
     private val subleq = Subleq(
         // Callback for VM output
@@ -87,44 +83,51 @@ class SubleqState(private val scope: CoroutineScope) {
                 if (lastLine == "Terminal ready." || lastLine?.endsWith('\n') == true) {
                     outputLines.add(value.toChar().toString())
                 } else {
-                    outputLines[outputLines.lastIndex] = lastLine + value.toChar()
+                    // Check for potential uncontrolled growth
+                    if (outputLines.lastIndex >= 0 && outputLines[outputLines.lastIndex].length > 4096) {
+                        outputLines.add(value.toChar().toString()) // Start a new line to prevent OOM
+                    } else {
+                        outputLines[outputLines.lastIndex] = lastLine + value.toChar()
+                    }
                 }
             }
             0 // Return success
         },
-        // Callback for VM input
         onInput = {
-            scope.launch {
-                val charCode = awaitInput()
-                inputContinuation?.resume(charCode)
+            if (inputCursor < inputBuffer.length) {
+                inputBuffer[inputCursor++].code
+            } else {
+                -1 // Signal that the buffer is empty
             }
-            -1 // VM immediately gets -1, the real value comes later via the continuation
         }
     )
 
-    private suspend fun awaitInput(): Int {
+    // This function is no longer needed as a suspend function, but we keep the logic
+    private fun getNextInputChar(): Int {
         if (inputCursor < inputBuffer.length) {
             return inputBuffer[inputCursor++].code
         }
-        // Suspend the coroutine and store its continuation
-        return suspendCancellableCoroutine { cont ->
-            inputContinuation = cont
-        }
+        return -1
     }
 
     fun runProgram() {
         if (isRunning) return
-        inputBuffer = code
+        // Pre-fill the input buffer from the text field
+        inputBuffer += code + "\n" // Append content from the code field to the buffer
         inputCursor = 0
         code = "" // Clear the input field
 
         vmJob = scope.launch(Dispatchers.Default) { // Run VM on a background thread
             isRunning = true
-            var error: Subleq.Error
             while (isActive) { // Loop until cancelled
-                error = subleq.step()
+                val error = subleq.step()
+
                 if (error == Subleq.Error.IO) {
-                    yield() // Pause while waiting for input
+                    // The VM needs input. Since our onInput now returns -1 when empty,
+                    // the VM will re-try the same instruction. We can simply yield
+                    // to allow other processes (like UI updates) to run.
+                    // The loop will continue, and the next call to step() will try again.
+                    yield()
                 } else if (error != Subleq.Error.Ok) {
                     break // Halt or other error
                 }
@@ -139,6 +142,12 @@ class SubleqState(private val scope: CoroutineScope) {
     fun stepProgram() {
         if (isRunning) return
         scope.launch(Dispatchers.Default) {
+            // If the buffer is empty, get input from the text field for stepping
+            if (inputBuffer.isEmpty() || inputCursor >= inputBuffer.length) {
+                inputBuffer += code + "\n"
+                inputCursor = 0
+                withContext(Dispatchers.Main) { code = "" }
+            }
             subleq.step()
         }
     }

@@ -1,19 +1,17 @@
 package com.example.subleqvm
 
-import androidx.annotation.Size
-
 /*
     This class implements a SUBLEQ Single Instruction Machine
 
     TODO:
-      * Make N-Bit version? Or just use generics for limited customization
+      * Make N-Bit version? Or just use generics for limited customization, really it
+      just needs to use shorts...
       * Documentation
       * Make interface for I/O
       * Use generics, allow size to set in constructor
+      * Add memory view / hex dump in settings / image selector
  */
 class Subleq {
-
-
     private var pc = 0
     private var m = Array<Int>(65536) { 0 }
     private var _cycles = 1024
@@ -44,9 +42,13 @@ class Subleq {
         if (program != null) {
             load(program)
         } else {
+            // TODO: Select image in settings
             //load(image_hi)
-            // load(image_self)
-            load(image_eForth)
+            //load(image_self)
+            //load(image_eForth)
+            //load(image_echo)
+            //load(image_self + image_hello)
+            load(image_self + image_self + image_hello)
         }
     }
 
@@ -85,7 +87,7 @@ class Subleq {
         if (pc < 0) {
             return Error.Halt
         }
-        if (pc + 2 >= m.size) return Error.OutOfBounds
+        if (pc + 2 >= m.size) return Error.IO
 
         val a = m[pc++]
         val b = m[pc++]
@@ -93,16 +95,6 @@ class Subleq {
 
         if (a == -1) {
             val input = get()
-            /* The following code is one way of handling input that has failed, however sometimes
-            the image running might handle `-1` as meaning "wait for more input" or "End of Input",
-            ideally there would be a standard way of signalling either, but it is up to the image on
-            how this is handled.
-                if (input < 0) {
-                    pc -= 3
-                    return Error.IO
-                }
-            */
-
             if (input < 0) {
                 pc -= 3
                 return Error.IO
@@ -149,6 +141,36 @@ class Subleq {
         10, -1, 6,
         0, 0, -1,
         72, 105,
+    )
+
+    var image_hello = intArrayOf(
+        12, 12, 3,
+        36, 37, 6,
+        37, 12, 9,
+        37, 37, 12,
+        0, -1, 15,
+        38, 36, 18,
+        12, 12, 21,
+        53, 37, 24,
+        37, 12, 27,
+        37, 37, 30,
+        36, 12, -1,
+        37, 37, 0,
+        39, 0, -1,
+        72, 101, 108,
+        108, 111, 44,
+        32, 87, 111,
+        114, 108, 100,
+        33, 10, 53,
+    )
+
+    var image_echo = intArrayOf(
+        15, 15, 3,
+        -1, 15, 6,
+        16, 15, -1,
+        15, -1, 12,
+        0, 0, 0,
+        0, 0,
     )
 
 
