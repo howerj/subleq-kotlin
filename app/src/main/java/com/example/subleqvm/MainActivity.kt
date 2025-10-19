@@ -50,16 +50,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.example.subleqvm.ui.theme.SubleqVMTheme
-import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
-import kotlin.coroutines.resume
 
 class SubleqState(private val scope: CoroutineScope) {
     // --- UI State (triggers recomposition) ---
@@ -81,13 +78,13 @@ class SubleqState(private val scope: CoroutineScope) {
             scope.launch(Dispatchers.Main) { // Ensure UI update is on the Main thread
                 val lastLine = outputLines.lastOrNull()
                 if (lastLine == "Terminal ready." || lastLine?.endsWith('\n') == true) {
-                    outputLines.add(value.toChar().toString())
+                    outputLines.add(value.toInt().toChar().toString())
                 } else {
                     // Check for potential uncontrolled growth
                     if (outputLines.lastIndex >= 0 && outputLines[outputLines.lastIndex].length > 4096) {
-                        outputLines.add(value.toChar().toString()) // Start a new line to prevent OOM
+                        outputLines.add(value.toInt().toChar().toString()) // Start a new line to prevent OOM
                     } else {
-                        outputLines[outputLines.lastIndex] = lastLine + value.toChar()
+                        outputLines[outputLines.lastIndex] = lastLine + value.toInt().toChar()
                     }
                 }
             }

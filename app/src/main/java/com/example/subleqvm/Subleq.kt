@@ -13,11 +13,11 @@ package com.example.subleqvm
  */
 class Subleq {
     private var pc = 0
-    private var m = Array<Int>(65536) { 0 }
+    private var m = Array<Short>(65536) { 0 }
     private var _cycles = 1024
-    private var _onOutput: ((Int) -> Int)? = null
+    private var _onOutput: ((Short) -> Int)? = null
     private var _onInput: (() -> Int)? = null
-    private var _program: IntArray? = null
+    private var _program: ShortArray? = null
 
     enum class Error {
         Ok,
@@ -29,12 +29,12 @@ class Subleq {
     constructor(
         size: Int = 65536,
         cycles: Int = 1024,
-        onOutput: ((Int) -> Int)? = null,
+        onOutput: ((Short) -> Int)? = null,
         onInput: (() -> Int)? = null,
-        program: IntArray? = null
+        program: ShortArray? = null
     )
     {
-        m = Array<Int>(size) { 0 }
+        m = Array<Short>(size) { 0 }
         _cycles = cycles
         _onInput = onInput
         _onOutput = onOutput
@@ -52,7 +52,7 @@ class Subleq {
         }
     }
 
-    fun load(program: IntArray) {
+    fun load(program: ShortArray) {
         _program = program.clone()
         for (i in 0 until program.size) {
             m[i] = program[i]
@@ -80,7 +80,7 @@ class Subleq {
         if (_onOutput == null) {
             return 0
         }
-        return _onOutput!!(v)
+        return _onOutput!!(v.toShort())
     }
 
     fun step() : Error {
@@ -93,26 +93,26 @@ class Subleq {
         val b = m[pc++]
         val c = m[pc++]
 
-        if (a == -1) {
+        if (a.toInt() == -1) {
             val input = get()
             if (input < 0) {
                 pc -= 3
                 return Error.IO
             }
             if (b !in m.indices) return Error.OutOfBounds
-            m[b] = input
-        } else if (b == -1) {
+            m[b.toInt()] = input.toShort()
+        } else if (b.toInt() == -1) {
             if (a !in m.indices) return Error.OutOfBounds
-            if (put(m[a]) < 0) {
+            if (put(m[a.toInt()].toInt()) < 0) {
                 return Error.IO
             }
         } else {
             if (a !in m.indices || b !in m.indices) return Error.OutOfBounds
-            val r = m[b] - m[a]
+            val r = m[b.toInt()] - m[a.toInt()]
             if (r <= 0) {
-                pc = c
+                pc = c.toInt()
             }
-            m[b] = r
+            m[b.toInt()] = r.toShort()
         }
         return Error.Ok
     }
@@ -136,14 +136,14 @@ class Subleq {
         return Error.Ok
     }
 
-    val image_hi = intArrayOf(
+    val image_hi = shortArrayOf(
         9, -1, 3,
         10, -1, 6,
         0, 0, -1,
         72, 105,
     )
 
-    var image_hello = intArrayOf(
+    var image_hello = shortArrayOf(
         12, 12, 3,
         36, 37, 6,
         37, 12, 9,
@@ -164,7 +164,7 @@ class Subleq {
         33, 10, 53,
     )
 
-    var image_echo = intArrayOf(
+    var image_echo = shortArrayOf(
         15, 15, 3,
         -1, 15, 6,
         16, 15, -1,
@@ -174,7 +174,7 @@ class Subleq {
     )
 
 
-    val image_self = intArrayOf(
+    val image_self = shortArrayOf(
         15, 15, 3,
         145, 144, 6,
         144, 15, 9,
@@ -227,8 +227,7 @@ class Subleq {
         -1, -149,
     )
 
-    // @OptIn(ExperimentalUnsignedTypes::class)
-    val image_eForth = intArrayOf(
+    val image_eForth = shortArrayOf(
         0, 0, 135, 25, 2064, 128, -1, 1, -3, 16, -16, 64, 0, 0, 0, 0,
         0, 0, 0, 0, 399, 246, 16, 12756, 32256, 13224, 0, 0, 0, 0, 0, 0,
         0, 0, 70, 12738, 12702, 11500, 12428, 6029, 12016, 12738, 0, 1, 52, 0, 0, 32384,
