@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +43,7 @@ fun SettingsScreen(modifier: Modifier = Modifier, settingsState: SettingsState) 
         "Serif" to FontFamily.Serif,
         "Cursive" to FontFamily.Cursive
     )
-    val terminalColors = listOf(Color.Green, Color(0xFFFFA500) /* Orange */, Color.Cyan, Color.White)
+    val terminalColors = listOf(Color.Green, colorResource(R.color.orange), Color.Cyan, Color.White)
     var fontMenuExpanded by remember { mutableStateOf(false) }
 
     Surface(modifier = modifier.fillMaxSize()) {

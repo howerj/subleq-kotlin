@@ -17,6 +17,7 @@ class SubleqState(private val scope: CoroutineScope) {
     var code by mutableStateOf("")
     val outputLines = mutableStateListOf("Terminal ready.")
     var isRunning by mutableStateOf(false)
+    var isWaitingForInput by mutableStateOf(false)
         private set
 
     // --- Internal Logic State (does NOT trigger recomposition) ---
@@ -44,8 +45,10 @@ class SubleqState(private val scope: CoroutineScope) {
         },
         onInput = {
             if (inputCursor < inputBuffer.length) {
+                isWaitingForInput = false
                 inputBuffer[inputCursor++].code
             } else {
+                isWaitingForInput = true
                 -1 // Signal that the buffer is empty
             }
         }
@@ -61,27 +64,27 @@ class SubleqState(private val scope: CoroutineScope) {
 
     fun runProgram() {
         if (isRunning) return
-        // Pre-fill the input buffer from the text field
-        inputBuffer += code + "\n" // Append content from the code field to the buffer
-        inputCursor = 0
+
+        // If the VM has already processed all previous input, we can safely replace the buffer.
+        // Otherwise, we append to preserve any unread characters.
+        if (inputCursor >= inputBuffer.length) {
+            inputBuffer = code + "\n" // Replace the old buffer
+            inputCursor = 0            // Reset the cursor to the beginning
+        } else {
+            inputBuffer += code + "\n" // Append if there's still unread data
+        }
+
         code = "" // Clear the input field
 
-        vmJob = scope.launch(Dispatchers.Default) { // Run VM on a background thread
-            isRunning = true
-            while (isActive) { // Loop until cancelled
-                val error = subleq.step()
+        isWaitingForInput = false
 
-                if (error == Subleq.Error.IO) {
-                    // The VM needs input. Since our onInput now returns -1 when empty,
-                    // the VM will re-try the same instruction. We can simply yield
-                    // to allow other processes (like UI updates) to run.
-                    // The loop will continue, and the next call to step() will try again.
-                    yield()
-                } else if (error != Subleq.Error.Ok) {
-                    break // Halt or other error
-                }
+        vmJob = scope.launch(Dispatchers.Default) {
+            isRunning = true
+            while (isActive) {
+                val error = subleq.step()
+                if (isWaitingForInput) break
+                if (error != Subleq.Error.Ok) break
             }
-            // After loop finishes, update state on Main thread
             withContext(Dispatchers.Main) {
                 isRunning = false
             }
@@ -91,10 +94,11 @@ class SubleqState(private val scope: CoroutineScope) {
     fun stepProgram() {
         if (isRunning) return
         scope.launch(Dispatchers.Default) {
-            // If the buffer is empty, get input from the text field for stepping
-            if (inputBuffer.isEmpty() || inputCursor >= inputBuffer.length) {
-                inputBuffer += code + "\n"
+            // Apply the same logic for stepping
+            if (inputCursor >= inputBuffer.length) {
+                inputBuffer = code + "\n"
                 inputCursor = 0
+                // We need to clear the code on the UI thread after it's used
                 withContext(Dispatchers.Main) { code = "" }
             }
             subleq.step()
