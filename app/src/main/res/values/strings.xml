@@ -1,14 +1,21 @@
 <resources>
     <string name="app_name">SUBLEQ VM</string>
     <string name="about">
-        A simple virtual machine implementation based on the SUBLEQ one-instruction set computer (OISC),
-        for more information see <a>https://github.com/howerj</a> or <a>https://howerj.github.io/subleq.htm</a>.
+        A simple virtual machine implementation based on the SUBLEQ one-instruction set computer (OISC).
 
         The SUBLEQ VM is loaded with an image that runs the programming language Forth, which can be
         interacted with.
 
-        SUBLEQ stands for Subtract and Branch if Less Than Or Equal to Zero, the instruction is more
-        complex than that but it forms the basis of the language.
+        <p>SUBLEQ stands for Subtract and Branch if Less Than Or Equal to Zero, the instruction is more
+        complex than that but it forms the basis of the language.</p>
+
+        For more information see:
+        <p><a>https://github.com/howerj</a></p>
+
+        or <p><a>https://howerj.github.io/subleq.htm</a></p>.
+
+        You can buy a book called "SUBLEQ EFORTH: Forth Metacompilation for a SUBLEQ Machine",
+        by Richard James Howe, that describes how the Forth interpreter works in detail.
 
     </string>
     <string name="enter_input_to_subleq_vm">Enter Input to SUBLEQ VM</string>

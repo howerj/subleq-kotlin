@@ -25,11 +25,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 
 @Composable
-fun VMScreen(modifier: Modifier = Modifier, state: SubleqState) {
+fun VMScreen(modifier: Modifier = Modifier, state: SubleqState, settingsState: SettingsState) {
 
     val listState = rememberLazyListState()
 
@@ -42,7 +44,7 @@ fun VMScreen(modifier: Modifier = Modifier, state: SubleqState) {
 
     Surface(modifier = modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier.padding(16.dp) /*.background(Color.Green)*/,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -57,24 +59,29 @@ fun VMScreen(modifier: Modifier = Modifier, state: SubleqState) {
                 label = { Text(stringResource(R.string.enter_input_to_subleq_vm)) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.5f) // Takes up 50% of the vertical space
+                    .weight(0.2f) // Takes up 50% of the vertical space
             )
             Spacer(modifier = Modifier.height(8.dp))
+
+            // TODO: Put colors in XML, and read them from there. Also use better colors (softer)
+            val darkMode = if (settingsState.isDarkMode) Color.Black else Color.White
 
             // Terminal Output Box
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.5f) // Takes up the other 50%
-                    .background(Color.Black)
+                    .weight(0.8f) // Takes up the other 50%
+                    .background(darkMode)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
+
                 LazyColumn(state = listState) {
                     items(state.outputLines) { line ->
                         Text(
                             text = line,
-                            color = Color.Green,
-                            fontFamily = FontFamily.Monospace
+                            color = settingsState.terminalStyle.color,
+                            fontSize = settingsState.terminalStyle.fontSize.sp,
+                            fontFamily = settingsState.terminalStyle.fontFamily,
                         )
                     }
                 }

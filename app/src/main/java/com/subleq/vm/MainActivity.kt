@@ -39,9 +39,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun SubleqVMApp() {
     var currentDestination by rememberSaveable { mutableStateOf(AppDestinations.VM) }
-
     val scope = rememberCoroutineScope()
     val subleqState = remember { SubleqState(scope) }
+    val settingsState = remember { SettingsState() }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -61,8 +61,8 @@ fun SubleqVMApp() {
         }
     ) {
         when (currentDestination) {
-            AppDestinations.VM -> VMScreen(state = subleqState)
-            AppDestinations.SETTINGS -> SettingsScreen()
+            AppDestinations.VM -> VMScreen(state = subleqState, settingsState = settingsState)
+            AppDestinations.SETTINGS -> SettingsScreen(settingsState = settingsState)
             AppDestinations.ABOUT -> AboutScreen()
         }
     }
