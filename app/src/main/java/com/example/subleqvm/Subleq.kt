@@ -45,10 +45,10 @@ class Subleq {
             // TODO: Select image in settings
             //load(image_hi)
             //load(image_self)
-            //load(image_eForth)
+            load(image_eForth)
             //load(image_echo)
             //load(image_self + image_hello)
-            load(image_self + image_self + image_hello)
+            //load(image_self + image_self + image_hello)
         }
     }
 
