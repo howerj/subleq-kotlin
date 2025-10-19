@@ -2,22 +2,29 @@ package com.example.subleqvm
 
 import androidx.annotation.Size
 
+/*
+    This class implements a SUBLEQ Single Instruction Machine
+
+    TODO:
+      * Make N-Bit version? Or just use generics for limited customization
+      * Documentation
+      * Make interface for I/O
+      * Use generics, allow size to set in constructor
+ */
 class Subleq {
-    // TODO:
-    //  * Make N-Bit version? Or just use generics for limited customization
-    //  * Documentation
-    //  * Make interface for I/O
-    //  * Use generics, allow size to set in constructor
+
 
     private var pc = 0
     private var m = Array<Int>(65536) { 0 }
     private var _cycles = 1024
     private var _onOutput: ((Int) -> Int)? = null
     private var _onInput: (() -> Int)? = null
+    private var _program: IntArray? = null
 
     enum class Error {
         Ok,
         IO,
+        OutOfBounds,
         Halt,
     }
 
@@ -33,16 +40,18 @@ class Subleq {
         _cycles = cycles
         _onInput = onInput
         _onOutput = onOutput
+
         if (program != null) {
             load(program)
         } else {
-            load(image_hi)
+            //load(image_hi)
             // load(image_self)
-            // load(image_eForth)
+            load(image_eForth)
         }
     }
 
     fun load(program: IntArray) {
+        _program = program.clone()
         for (i in 0 until program.size) {
             m[i] = program[i]
         }
@@ -50,9 +59,12 @@ class Subleq {
 
     fun reset() {
         pc = 0
-        //for (i in 0 until m.size) {
-        //    m[i] = 0
-        // TODO: Reload saved program
+        for (i in 0 until m.size) {
+            m[i] = 0
+        }
+        for (i in 0 until _program!!.size) {
+            m[i] = _program!![i]
+        }
     }
 
     fun get(): Int {
@@ -73,18 +85,37 @@ class Subleq {
         if (pc < 0) {
             return Error.Halt
         }
+        if (pc + 2 >= m.size) return Error.OutOfBounds
 
         val a = m[pc++]
         val b = m[pc++]
         val c = m[pc++]
 
         if (a == -1) {
-            m[b] = get()
+            val input = get()
+            /* The following code is one way of handling input that has failed, however sometimes
+            the image running might handle `-1` as meaning "wait for more input" or "End of Input",
+            ideally there would be a standard way of signalling either, but it is up to the image on
+            how this is handled.
+                if (input < 0) {
+                    pc -= 3
+                    return Error.IO
+                }
+            */
+
+            if (input < 0) {
+                pc -= 3
+                return Error.IO
+            }
+            if (b !in m.indices) return Error.OutOfBounds
+            m[b] = input
         } else if (b == -1) {
+            if (a !in m.indices) return Error.OutOfBounds
             if (put(m[a]) < 0) {
                 return Error.IO
             }
         } else {
+            if (a !in m.indices || b !in m.indices) return Error.OutOfBounds
             val r = m[b] - m[a]
             if (r <= 0) {
                 pc = c
@@ -119,6 +150,7 @@ class Subleq {
         0, 0, -1,
         72, 105,
     )
+
 
     val image_self = intArrayOf(
         15, 15, 3,

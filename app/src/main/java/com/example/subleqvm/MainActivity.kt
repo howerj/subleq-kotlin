@@ -4,12 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +51,114 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.example.subleqvm.ui.theme.SubleqVMTheme
+import kotlinx.coroutines.CancellableContinuation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.*
+import kotlin.coroutines.resume
+
+class SubleqState(private val scope: CoroutineScope) {
+    // --- UI State (triggers recomposition) ---
+    var code by mutableStateOf("")
+    val outputLines = mutableStateListOf("Terminal ready.")
+    var isRunning by mutableStateOf(false)
+        private set
+
+    // --- Internal Logic State (does NOT trigger recomposition) ---
+    private var inputBuffer by mutableStateOf("")
+    private var inputCursor = 0
+    private var vmJob: Job? = null
+    private var inputContinuation: CancellableContinuation<Int>? = null
+
+    private val subleq = Subleq(
+        // Callback for VM output
+        onOutput = { value ->
+            scope.launch(Dispatchers.Main) { // Ensure UI update is on the Main thread
+                val lastLine = outputLines.lastOrNull()
+                if (lastLine == "Terminal ready." || lastLine?.endsWith('\n') == true) {
+                    outputLines.add(value.toChar().toString())
+                } else {
+                    outputLines[outputLines.lastIndex] = lastLine + value.toChar()
+                }
+            }
+            0 // Return success
+        },
+        // Callback for VM input
+        onInput = {
+            scope.launch {
+                val charCode = awaitInput()
+                inputContinuation?.resume(charCode)
+            }
+            -1 // VM immediately gets -1, the real value comes later via the continuation
+        }
+    )
+
+    private suspend fun awaitInput(): Int {
+        if (inputCursor < inputBuffer.length) {
+            return inputBuffer[inputCursor++].code
+        }
+        // Suspend the coroutine and store its continuation
+        return suspendCancellableCoroutine { cont ->
+            inputContinuation = cont
+        }
+    }
+
+    fun runProgram() {
+        if (isRunning) return
+        inputBuffer = code
+        inputCursor = 0
+        code = "" // Clear the input field
+
+        vmJob = scope.launch(Dispatchers.Default) { // Run VM on a background thread
+            isRunning = true
+            var error: Subleq.Error
+            while (isActive) { // Loop until cancelled
+                error = subleq.step()
+                if (error == Subleq.Error.IO) {
+                    yield() // Pause while waiting for input
+                } else if (error != Subleq.Error.Ok) {
+                    break // Halt or other error
+                }
+            }
+            // After loop finishes, update state on Main thread
+            withContext(Dispatchers.Main) {
+                isRunning = false
+            }
+        }
+    }
+
+    fun stepProgram() {
+        if (isRunning) return
+        scope.launch(Dispatchers.Default) {
+            subleq.step()
+        }
+    }
+
+    fun stopProgram() {
+        vmJob?.cancel() // Cancel the running coroutine
+        vmJob = null
+        isRunning = false
+    }
+
+    fun reset() {
+        stopProgram()
+        subleq.reset()
+        outputLines.clear()
+        outputLines.add("Terminal ready.")
+        code = ""
+        inputBuffer = ""
+        inputCursor = 0
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,19 +213,17 @@ enum class AppDestinations(
 
 @Composable
 fun VMScreen(modifier: Modifier = Modifier) {
-    // State for the terminal output lines
-    var outputLines by remember { mutableStateOf(listOf("Terminal ready.")) }
+    // Get a coroutine scope tied to the composable's lifecycle
+    val scope = rememberCoroutineScope()
+    // Create and remember the state holder, passing the scope
+    val state = remember { SubleqState(scope) }
+
     val listState = rememberLazyListState()
 
-    val state = remember { Subleq(onOutput = { char ->
-        outputLines = outputLines + char.toChar().toString()
-        0
-    }) }
-
     // Coroutine to scroll to the bottom when a new line is added
-    LaunchedEffect(outputLines.size) {
-        if (outputLines.isNotEmpty()) {
-            listState.animateScrollToItem(outputLines.size - 1)
+    LaunchedEffect(state.outputLines.size, state.outputLines.lastOrNull()) {
+        if (state.outputLines.isNotEmpty()) {
+            listState.animateScrollToItem(state.outputLines.size - 1)
         }
     }
 
@@ -130,8 +239,8 @@ fun VMScreen(modifier: Modifier = Modifier) {
             )
             // Code input field
             OutlinedTextField(
-                value = "",
-                onValueChange = {},
+                value = state.code,
+                onValueChange = { state.code = it },
                 label = { Text(stringResource(R.string.enter_input_to_subleq_vm)) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -148,7 +257,7 @@ fun VMScreen(modifier: Modifier = Modifier) {
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 LazyColumn(state = listState) {
-                    items(outputLines) { line ->
+                    items(state.outputLines) { line ->
                         Text(
                             text = line,
                             color = Color.Green,
@@ -164,15 +273,14 @@ fun VMScreen(modifier: Modifier = Modifier) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                Button(onClick = { outputLines = outputLines + "Running program..." }) {
+                Button(onClick = { state.runProgram() }, enabled = !state.isRunning ) {
                     Text(stringResource(R.string.run))
                 }
-                Button(onClick = { state.step() /*outputLines = outputLines + "Stepping through..."*/ }) {
+                Button(onClick = { state.stepProgram() }, enabled = !state.isRunning ) {
                     Text(stringResource(R.string.step))
                 }
                 Button(onClick = {
-                    state.reset() /*outputLines = listOf("Terminal ready.")*/
-                    outputLines = listOf("")
+                    state.reset()
                 }) {
                     Text(stringResource(R.string.reset))
                 }
